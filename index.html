@@ -654,7 +654,7 @@ if("mediaSession" in navigator){
 <!-- JFM_UPDATE -->
 <script>
 (function(){
-  var JFM_VER=3;
+  var JFM_VER=4;
   var REPO="jefreybermas1985-dot/JeianneFM-App", APK="JEIANNE-FM.apk";
   if(!JFM_VER) return;
   var RAW="https://raw.githubusercontent.com/"+REPO+"/main/";
@@ -717,6 +717,74 @@ if("mediaSession" in navigator){
     if(bR.contains(t)){ if(rc.classList.contains("show")) close(eq,bE); return; }
     if(eq.contains(t)||rc.contains(t)) return;
     close(eq,bE); close(rc,bR);
+  });
+})();
+</script>
+<!-- JFM_EXIT -->
+<script>
+(function(){
+  var dlg=null, exiting=false;
+  function openPop(){
+    var e=document.getElementById("eqPanel"), r=document.getElementById("recent");
+    return (e&&e.classList.contains("show"))||(r&&r.classList.contains("show"));
+  }
+  function closePops(){
+    var e=document.getElementById("eqPanel"), r=document.getElementById("recent");
+    var be=document.getElementById("bEq"), br=document.getElementById("bRecent");
+    if(e){e.classList.remove("show"); if(be) be.classList.remove("on");}
+    if(r){r.classList.remove("show"); if(br) br.classList.remove("on");}
+  }
+  function guard(){ try{ history.pushState({jfm:1},""); }catch(e){} }
+  function hide(){ if(dlg){ dlg.remove(); dlg=null; } }
+  function mkBtn(label,bg,fg){
+    var b=document.createElement("button");
+    b.textContent=label;
+    b.style.cssText="flex:1;border:0;border-radius:12px;padding:12px 8px;font:700 15px system-ui,sans-serif;background:"+bg+";color:"+fg;
+    return b;
+  }
+  function show(){
+    if(dlg) return;
+    dlg=document.createElement("div");
+    dlg.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(3,5,25,.72);display:flex;align-items:center;justify-content:center;padding:24px";
+    var card=document.createElement("div");
+    card.style.cssText="width:100%;max-width:320px;background:#171d5c;border:1px solid rgba(255,255,255,.28);border-radius:20px;padding:20px 18px 16px;text-align:center;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.6)";
+    var h=document.createElement("div");
+    h.textContent="Lumabas sa Jeianne FM?";
+    h.style.cssText="font:700 18px system-ui,sans-serif;margin-bottom:6px";
+    var p=document.createElement("div");
+    p.textContent="Titigil ang radyo kapag lumabas ka.";
+    p.style.cssText="font:400 13px system-ui,sans-serif;color:#d8dcf6;margin-bottom:16px";
+    var row=document.createElement("div");
+    row.style.cssText="display:flex;gap:10px";
+    var c=mkBtn("Cancel","rgba(85,85,140,.7)","#fff");
+    var x=mkBtn("Exit","#e8365d","#fff");
+    c.onclick=hide;
+    dlg.onclick=function(ev){ if(ev.target===dlg) hide(); };
+    x.onclick=doExit;
+    row.appendChild(c); row.appendChild(x);
+    card.appendChild(h); card.appendChild(p); card.appendChild(row);
+    dlg.appendChild(card);
+    document.body.appendChild(dlg);
+  }
+  function doExit(){
+    try{ if(typeof playing!=="undefined" && playing) document.getElementById("play").click(); }catch(e){}
+    exiting=true;
+    try{
+      var cap=window.Capacitor;
+      if(cap && cap.Plugins && cap.Plugins.App && cap.Plugins.App.exitApp){ cap.Plugins.App.exitApp(); return; }
+      if(navigator.app && navigator.app.exitApp && cap && cap.Plugins && cap.Plugins.App){ navigator.app.exitApp(); return; }
+    }catch(e){}
+    hide();
+    var m=document.getElementById("msg");
+    if(m) m.textContent="Huminto na ang radyo. Pindutin ang Back para tuluyang lumabas.";
+    try{ history.back(); }catch(e){}
+  }
+  try{ history.replaceState({jfm:0},""); guard(); }catch(e){}
+  window.addEventListener("popstate",function(){
+    if(exiting) return;
+    if(openPop()){ closePops(); guard(); return; }
+    if(dlg){ hide(); guard(); return; }
+    guard(); show();
   });
 })();
 </script>
