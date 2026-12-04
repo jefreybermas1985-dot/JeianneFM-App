@@ -654,7 +654,7 @@ if("mediaSession" in navigator){
 <!-- JFM_UPDATE -->
 <script>
 (function(){
-  var JFM_VER=2;
+  var JFM_VER=3;
   var REPO="jefreybermas1985-dot/JeianneFM-App", APK="JEIANNE-FM.apk";
   if(!JFM_VER) return;
   var RAW="https://raw.githubusercontent.com/"+REPO+"/main/";
@@ -691,6 +691,32 @@ if("mediaSession" in navigator){
   setTimeout(check,4000);
   document.addEventListener("visibilitychange",function(){
     if(!document.hidden && Date.now()-last>30*60*1000) check();
+  });
+})();
+</script>
+<!-- JFM_POPUP -->
+<style>
+.popwrap{position:relative}
+#eqPanel,#recent{position:absolute;left:0;right:0;bottom:calc(100% + 10px);margin:0;z-index:60;background:#171d5c;border:1px solid rgba(255,255,255,.28);box-shadow:0 -8px 28px rgba(0,0,0,.6);animation:jfmPopUp .18s ease-out}
+#recent{max-height:45vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+@keyframes jfmPopUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+</style>
+<script>
+(function(){
+  var row=document.querySelector(".row"), eq=document.getElementById("eqPanel"), rc=document.getElementById("recent");
+  var bE=document.getElementById("bEq"), bR=document.getElementById("bRecent");
+  if(!row||!eq||!rc||!bE||!bR) return;
+  var wrap=document.createElement("div");
+  wrap.className="popwrap";
+  row.parentNode.insertBefore(wrap,row);
+  wrap.appendChild(row); wrap.appendChild(eq); wrap.appendChild(rc);
+  function close(p,b){ p.classList.remove("show"); b.classList.remove("on"); }
+  document.addEventListener("click",function(e){
+    var t=e.target;
+    if(bE.contains(t)){ if(eq.classList.contains("show")) close(rc,bR); return; }
+    if(bR.contains(t)){ if(rc.classList.contains("show")) close(eq,bE); return; }
+    if(eq.contains(t)||rc.contains(t)) return;
+    close(eq,bE); close(rc,bR);
   });
 })();
 </script>
