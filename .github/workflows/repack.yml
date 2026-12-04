@@ -49,6 +49,20 @@ jobs:
           zip -q -d base.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
           zip -q base.apk assets/public/index.html AndroidManifest.xml
 
+      - name: Compile the app code (STAY / EXIT dialog)
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-34*/android.jar | head -1)
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT/stubs" "$OUT/classes" "$OUT/dex"
+          javac --release 8 -cp "$JAR" -d "$OUT/stubs" android/stubs/com/getcapacitor/BridgeActivity.java
+          javac --release 8 -cp "$JAR:$OUT/stubs" -d "$OUT/classes" android/com/jeiannefm/radio/*.java
+          "$BT/d8" --release --min-api 22 --lib "$JAR" --classpath "$OUT/stubs" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+          test ! -f "$OUT/dex/classes2.dex"
+          cp "$OUT/dex/classes.dex" "$RUNNER_TEMP/work/classes4.dex"
+          cd "$RUNNER_TEMP/work"
+          zip -q base.apk classes4.dex
+
       - name: Replace launcher icons (only if logo.png exists)
         run: |
           if [ ! -f logo.png ]; then echo 'no logo.png, keeping current icons'; exit 0; fi
