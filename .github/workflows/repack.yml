@@ -1,0 +1,72 @@
+name: Repack and sign APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  repack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Normalize file names
+        run: |
+          if [ ! -f index.html ] && [ -f jfm-radio-index.html ]; then git mv jfm-radio-index.html index.html; fi
+          test -f index.html
+          if [ ! -f JEIANNE-FM.apk ]; then
+            F=$(ls ./*.apk | head -1)
+            git mv "$F" JEIANNE-FM.apk
+          fi
+          test -f JEIANNE-FM.apk
+
+      - name: Add the in-app update banner
+        run: python3 tools/apply_patches.py index.html
+
+      - name: Bump versionCode and write version.json
+        run: |
+          WORK="$RUNNER_TEMP/work"
+          mkdir -p "$WORK/assets/public"
+          unzip -p JEIANNE-FM.apk AndroidManifest.xml > "$WORK/AndroidManifest.xml"
+          CUR=$(python3 tools/patch_version.py read "$WORK/AndroidManifest.xml")
+          NEW=$((CUR + 1))
+          python3 tools/patch_version.py write "$WORK/AndroidManifest.xml" "$NEW"
+          test "$(python3 tools/patch_version.py read "$WORK/AndroidManifest.xml")" = "$NEW"
+          sed -i "s/var JFM_VER=[0-9]*;/var JFM_VER=$NEW;/" index.html
+          grep -c "var JFM_VER=$NEW;" index.html
+          echo "versionCode $CUR -> $NEW"
+          printf '{"version": %s, "tag": "v1.0.%s"}\n' "$NEW" "$NEW" > version.json
+          cat version.json
+
+      - name: Put index.html into the APK
+        run: |
+          WORK="$RUNNER_TEMP/work"
+          cp JEIANNE-FM.apk "$WORK/base.apk"
+          cp index.html "$WORK/assets/public/index.html"
+          cd "$WORK"
+          zip -q -d base.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          zip -q base.apk assets/public/index.html AndroidManifest.xml
+
+      - name: Align and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cd "$RUNNER_TEMP/work"
+          echo "$KEYSTORE_B64" | base64 -d > ks.p12
+          "$BT/zipalign" -f -p 4 base.apk aligned.apk
+          "$BT/apksigner" sign --ks ks.p12 --ks-key-alias jfm --ks-pass env:KS_PASS --key-pass env:KS_PASS --out signed.apk aligned.apk
+          "$BT/apksigner" verify --verbose signed.apk
+          rm -f ks.p12
+
+      - name: Commit the new APK, index.html and version.json
+        run: |
+          cp "$RUNNER_TEMP/work/signed.apk" JEIANNE-FM.apk
+          git config user.name 'github-actions'
+          git config user.email 'actions@users.noreply.github.com'
+          git add -A
+          git commit -m 'Repack APK, bump version' || echo 'nothing to commit'
+          git push
