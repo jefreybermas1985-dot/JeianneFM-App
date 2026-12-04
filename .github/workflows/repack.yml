@@ -49,6 +49,14 @@ jobs:
           zip -q -d base.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
           zip -q base.apk assets/public/index.html AndroidManifest.xml
 
+      - name: Replace launcher icons (only if logo.png exists)
+        run: |
+          if [ ! -f logo.png ]; then echo 'no logo.png, keeping current icons'; exit 0; fi
+          python3 -m pip install --quiet pillow==11.0.0
+          python3 tools/make_icons.py logo.png "$RUNNER_TEMP/work"
+          cd "$RUNNER_TEMP/work"
+          zip -q -r base.apk res
+
       - name: Align and sign
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
