@@ -2,8 +2,8 @@
 """Idempotent patches for the Jeianne FM index.html. usage: apply_patches.py index.html"""
 import sys
 
-MARK = "<!-- JFM_UPDATE -->"
-BLOCK = MARK + r'''
+UPD_MARK = "<!-- JFM_UPDATE -->"
+UPD_BLOCK = UPD_MARK + r'''
 <script>
 (function(){
   var JFM_VER=0;
@@ -48,13 +48,44 @@ BLOCK = MARK + r'''
 </script>
 '''
 
+
+POP_MARK = "<!-- JFM_POPUP -->"
+POP_BLOCK = POP_MARK + r'''
+<style>
+.popwrap{position:relative}
+#eqPanel,#recent{position:absolute;left:0;right:0;bottom:calc(100% + 10px);margin:0;z-index:60;background:#171d5c;border:1px solid rgba(255,255,255,.28);box-shadow:0 -8px 28px rgba(0,0,0,.6);animation:jfmPopUp .18s ease-out}
+#recent{max-height:45vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+@keyframes jfmPopUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+</style>
+<script>
+(function(){
+  var row=document.querySelector(".row"), eq=document.getElementById("eqPanel"), rc=document.getElementById("recent");
+  var bE=document.getElementById("bEq"), bR=document.getElementById("bRecent");
+  if(!row||!eq||!rc||!bE||!bR) return;
+  var wrap=document.createElement("div");
+  wrap.className="popwrap";
+  row.parentNode.insertBefore(wrap,row);
+  wrap.appendChild(row); wrap.appendChild(eq); wrap.appendChild(rc);
+  function close(p,b){ p.classList.remove("show"); b.classList.remove("on"); }
+  document.addEventListener("click",function(e){
+    var t=e.target;
+    if(bE.contains(t)){ if(eq.classList.contains("show")) close(rc,bR); return; }
+    if(bR.contains(t)){ if(rc.classList.contains("show")) close(eq,bE); return; }
+    if(eq.contains(t)||rc.contains(t)) return;
+    close(eq,bE); close(rc,bR);
+  });
+})();
+</script>
+'''
+
 path = sys.argv[1]
 s = open(path, encoding='utf-8').read()
-if MARK in s:
-    print('already applied: update banner')
-else:
-    if s.count('</body>') != 1:
-        print('FAIL: </body> not found exactly once'); sys.exit(1)
-    s = s.replace('</body>', BLOCK + '</body>', 1)
-    print('applied: update banner')
+for mark, block, name in ((UPD_MARK, UPD_BLOCK, 'update banner'), (POP_MARK, POP_BLOCK, 'upward popups (EQ, Recent)')):
+    if mark in s:
+        print('already applied:', name)
+    else:
+        if s.count('</body>') != 1:
+            print('FAIL: </body> not found exactly once'); sys.exit(1)
+        s = s.replace('</body>', block + '</body>', 1)
+        print('applied:', name)
 open(path, 'w', encoding='utf-8').write(s)
