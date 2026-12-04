@@ -32,11 +32,11 @@ public class MainActivity extends BridgeActivity {
         if (exitDialog != null && exitDialog.isShowing()) {
             return;
         }
-        exitDialog = new AlertDialog.Builder(this)
-                .setTitle("Lumabas sa Jeianne FM?")
-                .setMessage("Titigil ang radyo kapag lumabas ka.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Exit", new DialogInterface.OnClickListener() {
+        exitDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("JEIANNE FM")
+                .setMessage("Do you want to exit? The radio will stop.")
+                .setNegativeButton("STAY", null)
+                .setPositiveButton("EXIT", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         exitApp();
