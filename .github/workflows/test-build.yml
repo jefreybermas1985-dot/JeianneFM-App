@@ -1,0 +1,50 @@
+name: Test build (popup)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile the app code
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-34*/android.jar | head -1)
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT/stubs" "$OUT/classes" "$OUT/dex"
+          javac --release 8 -cp "$JAR" -d "$OUT/stubs" android/stubs/com/getcapacitor/BridgeActivity.java
+          javac --release 8 -cp "$JAR:$OUT/stubs" -d "$OUT/classes" android/com/jeiannefm/radio/*.java
+          "$BT/d8" --release --min-api 22 --lib "$JAR" --classpath "$OUT/stubs" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+          test ! -f "$OUT/dex/classes2.dex"
+          cp "$OUT/dex/classes.dex" "$OUT/classes4.dex"
+
+      - name: Build and sign the test APK
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp JEIANNE-FM.apk "$RUNNER_TEMP/out/base.apk"
+          cd "$RUNNER_TEMP/out"
+          zip -q -d base.apk 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          zip -q base.apk classes4.dex
+          echo "$KEYSTORE_B64" | base64 -d > ks.p12
+          "$BT/zipalign" -f -p 4 base.apk aligned.apk
+          "$BT/apksigner" sign --ks ks.p12 --ks-key-alias jfm --ks-pass env:KS_PASS --key-pass env:KS_PASS --out signed.apk aligned.apk
+          "$BT/apksigner" verify --verbose signed.apk
+          rm -f ks.p12
+
+      - name: Save the test APK (users are not notified)
+        run: |
+          cp "$RUNNER_TEMP/out/signed.apk" JEIANNE-FM-test.apk
+          git config user.name 'github-actions'
+          git config user.email 'actions@users.noreply.github.com'
+          git add JEIANNE-FM-test.apk
+          git commit -m 'Add test APK'
+          git push
